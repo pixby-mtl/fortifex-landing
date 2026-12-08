@@ -637,6 +637,9 @@ async function submitLead(e) {
   try {
     await post('https://api.web3forms.com/submit', Object.assign({}, payload, { form_name: 'fortifex-landing', page_source: window.location.href, delivery_channel: 'web3forms' }), 12000, true);
     sent = true;
+    // Copie à Rob (2e formulaire Web3Forms, destinataire info@groupefortifex.com). Un échec ici ne bloque pas le lead.
+    var FX_KEY_ROB = '129826ca-ed42-401e-afd9-01686d4622d1';
+    if (FX_KEY_ROB) { try { await post('https://api.web3forms.com/submit', Object.assign({}, payload, { access_key: FX_KEY_ROB, form_name: 'fortifex-landing-copie-rob', page_source: window.location.href, delivery_channel: 'web3forms' }), 12000, true); } catch (e2) {} }
   } catch (err1) {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({ event: 'lead_send_error', form_name: 'fortifex-landing', error: String(err1 && err1.message || err1) });
