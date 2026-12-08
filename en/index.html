@@ -597,16 +597,11 @@ async function submitLead(e) {
     message: form.message.value,
     language: 'EN',
     service_page: new URLSearchParams(window.location.search).get('s') || '',
-    _subject: 'New lead — Groupe Fortifex (EN landing page)',
-    _cc: 'info@groupefortifex.com',
-    _template: 'table',
-    _captcha: 'false'
+    access_key: 'cc841de0-dfac-47a1-b881-42cc86e7426b',
+    subject: 'New lead — Groupe Fortifex (EN landing page)',
+    from_name: 'Landing Groupe Fortifex (EN)'
   };
 
-  // Envoi : FormSubmit (courriel, cc Rob) en PRIMAIRE avec délai de 8 s; si échec ou
-  // panne (FormSubmit a été en panne le 2026-11-06), SECOURS via le webhook GHL de
-  // Pixby (alerte SMS à Alexander, qui relaie à Rob) pendant la période hybride;
-  // si les deux échouent, message d'erreur avec le numéro à appeler.
   var submitBtn = form.querySelector('button[type="submit"], input[type="submit"]');
   if (window.__fxSubmitting) return false;
   window.__fxSubmitting = true;
@@ -624,28 +619,21 @@ async function submitLead(e) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       if (!isFs) return res;
       return res.clone().json().catch(function () { return null; }).then(function (j) {
-        if (j && (j.success === false || j.success === 'false')) throw new Error('FormSubmit refusé');
+        if (j && (j.success === false || j.success === 'false')) throw new Error('Web3Forms refusé');
         return res;
       });
     }, function (err) { if (timer) clearTimeout(timer); throw err; });
   }
+  // Envoi : Web3Forms (courriel vers admin@pixby.ca), destination unique depuis le 2026-12-07
+  // (formsubmit en panne, GHL désactivé). Échec : message d'erreur avec le numéro à appeler.
   var sent = false;
   try {
-    await post('https://formsubmit.co/ajax/admin@pixby.ca', Object.assign({}, payload, { delivery_channel: 'formsubmit' }), 8000, true);
+    await post('https://api.web3forms.com/submit', Object.assign({}, payload, { form_name: 'fortifex-landing-en', page_source: window.location.href, delivery_channel: 'web3forms' }), 12000, true);
     sent = true;
   } catch (err1) {
     window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({ event: 'lead_channel_fallback', form_name: 'fortifex-landing-en', error: String(err1 && err1.message || err1) });
-    try {
-      await post('https://services.leadconnectorhq.com/hooks/nOKP2se5Yu47dcgLrUmm/webhook-trigger/2ecf69df-873d-401d-aa69-91881c08edc7', {
-        first_name: payload.name, phone: payload.phone, message: payload.message,
-        company_name: 'Groupe Fortifex (landing EN)', form_name: 'fortifex-landing-en',
-        page_source: window.location.href, service_page: payload.service_page || '',
-        delivery_channel: 'fallback-ghl',
-        idempotency_key: 'fx_' + Date.now() + '_' + Math.random().toString(36).slice(2)
-      }, 12000, false);
-      sent = true;
-    } catch (err2) { sent = false; }
+    window.dataLayer.push({ event: 'lead_send_error', form_name: 'fortifex-landing', error: String(err1 && err1.message || err1) });
+    sent = false;
   }
   if (!sent) {
     window.__fxSubmitting = false;
